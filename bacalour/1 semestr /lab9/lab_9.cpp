@@ -1,73 +1,95 @@
-#include <iostream>
-#include <cstdio>
-#include <cstring>
-#include <clocale>
+#include <iostream>   
+#include <cstdio>     // Для работы с файлами через FILE*, fopen, fgets, fputs, fputc, fclose
+#include <cstring>    // Для функций работы со строками: strcpy, strlen, strtok
+#include <clocale>  
+
 using namespace std;
 
-const int MAXLINE = 256;
+const int MAXLINE = 256; // Максимальная длина одной строки текста (буфер)
 
-// Создание файла F1 (не менее 10 строк)
+// ФУНКЦИЯ СОЗДАНИЯ ФАЙЛА F1
+// Запрашивает количество строк (не менее 10), затем построчно
+// считывает текст с клавиатуры и записывает его в файл f1.txt
 void inlinedata() {
+    // Открываем файл f1.txt в режиме записи текста ("w").
+    // Если файл существует, он будет перезаписан.
     FILE* f = fopen("f1.txt", "w");
-    if (!f) { cout << "Не удалось создать f1.txt\n"; return; }
+    if (!f) { 
+        cout << "Не удалось создать f1.txt\n"; 
+        return; 
+    }
 
     int n;
+    // Цикл do-while гарантирует, что пользователь введёт число >= 10
     do {
         cout << "Введите колличество строк (не менее 10): ";
         cin >> n;
     } while (n < 10);
-    cin.ignore();                        // съели '\n' после числа
+    
+    cin.ignore(); // Очищаем буфер ввода от символа '\n', оставшегося после cin >> n
 
-    char str[MAXLINE];
+    char str[MAXLINE]; // Буфер для хранения одной строки
     cout << "Вводите строки:\n";
     for (int i = 0; i < n; ++i) {
-        cin.getline(str, sizeof(str));
-        fputs(str, f);
-        fputc('\n', f);
+        cin.getline(str, sizeof(str)); // Читаем строку целиком, включая пробелы
+        fputs(str, f);                  // Записываем строку в файл (без символа '\n')
+        fputc('\n', f);                 // Добавляем символ перевода строки вручную
     }
-    fclose(f);
+    fclose(f); // Закрываем файл, чтобы данные сохранились на диске
 }
 
-// Поиск номера строки, содержащей самое короткое слово
+// ФУНКЦИЯ ПОИСКА НОМЕРА СТРОКИ, СОДЕРЖАЩЕЙ САМОЕ КОРОТКОЕ СЛОВО
+// Читает f1.txt построчно, разбивает каждую строку на слова
+// и ищет слово минимальной длины. Возвращает номер строки (с 1).
 int findShortestLine() {
-    FILE* f = fopen("f1.txt", "r");
-    if (!f) return 0;
+    FILE* f = fopen("f1.txt", "r"); // Открываем файл только для чтения ("r")
+    if (!f) return 0;               // Если файл не открылся — возвращаем 0
 
+    // Символы-разделители слов: пробел, табуляция, перенос строки, знаки препинания
     const char* delims = " \t\n\r,.;:!?-";
-    char buf[MAXLINE], tmp[MAXLINE];
-    int lineNo = 0, bestLine = 0;
-    size_t bestLen = 0;
+    char buf[MAXLINE], tmp[MAXLINE]; // buf — текущая строка, tmp — её копия
+    int lineNo = 0;                  // Счётчик прочитанных строк
+    int bestLine = 0;                // Номер строки с самым коротким словом
+    size_t bestLen = 0;              // Минимальная найденная длина слова
 
+    // Читаем файл построчно, пока fgets возвращает указатель на строку
     while (fgets(buf, sizeof(buf), f)) {
         ++lineNo;
-        strcpy(tmp, buf);                // strtok портит строку, работаем с копией
+        strcpy(tmp, buf); // Копируем строку, т.к. strtok изменяет строку (вставляет '\0')
+
+        // Разбиваем копию строки на слова с помощью strtok
+        // Первый вызов получает первый токен, последующие — NULL (продолжение)
         for (char* p = strtok(tmp, delims); p; p = strtok(NULL, delims)) {
-            size_t len = strlen(p);
-            if (bestLine == 0 || len < bestLen) {   // строго меньше: берём первое вхождение
-                bestLen = len;
-                bestLine = lineNo;
+            size_t len = strlen(p); // Длина текущего слова
+            // Если это первое найденное слово (bestLine == 0) ИЛИ его длина меньше минимальной
+            if (bestLine == 0 || len < bestLen) {
+                bestLen = len;        // Обновляем минимальную длину
+                bestLine = lineNo;    // Запоминаем номер строки
             }
         }
     }
     fclose(f);
-    return bestLine;
+    return bestLine; // Возвращаем номер строки с самым коротким словом
 }
 
-// Копирование F1 -> F2 без строки с номером skip
+// ФУНКЦИЯ КОПИРОВАНИЯ F1 -> F2 БЕЗ СТРОКИ С НОМЕРОМ skip
+// Читает f1.txt, и все строки, кроме указанной, записывает в f2.txt
 void copy(int skip) {
-    FILE* f1 = fopen("f1.txt", "r");
-    FILE* f2 = fopen("f2.txt", "w");
+    FILE* f1 = fopen("f1.txt", "r"); // Исходный файл
+    FILE* f2 = fopen("f2.txt", "w"); // Целевой файл
     if (!f1 || !f2) {
         cout << "Ошибка открытия файлов\n";
-        if (f1) fclose(f1);
+        if (f1) fclose(f1); // Закрываем то, что успели открыть
         if (f2) fclose(f2);
         return;
     }
 
     char m[MAXLINE];
     int lineNo = 0;
+    // Построчно читаем f1.txt
     while (fgets(m, sizeof(m), f1) != NULL) {
         ++lineNo;
+        // Если номер строки НЕ совпадает с пропускаемым — записываем строку в f2
         if (lineNo != skip)
             fputs(m, f2);
     }
@@ -75,26 +97,30 @@ void copy(int skip) {
     fclose(f2);
 }
 
-// Вывод файла на экран
+// ФУНКЦИЯ ВЫВОДА СОДЕРЖИМОГО ФАЙЛА НА ЭКРАН
+// Принимает имя файла и выводит его построчно в stdout
 void read(const char* name) {
-    FILE* f = fopen(name, "r");
+    FILE* f = fopen(name, "r"); // Открываем файл для чтения
     if (!f) return;
     char m[MAXLINE];
-    while (fgets(m, sizeof(m), f)) fputs(m, stdout);
+    // Читаем строки и сразу выводим в стандартный поток вывода (консоль)
+    while (fgets(m, sizeof(m), f)) 
+        fputs(m, stdout);
     fclose(f);
 }
 
 int main() {
     setlocale(LC_ALL, ".65001");
 
-    inlinedata();
+    inlinedata(); // 1. Создаём файл F1 и вводим не менее 10 строк
 
-    int line = findShortestLine();
-    copy(line);
+    int line = findShortestLine(); // 2. Ищем номер строки с самым коротким словом
+    copy(line);                    // 3. Копируем все строки, кроме найденной, в F2
 
     cout << "\nСодержимое f2:\n";
-    read("f2.txt");
+    read("f2.txt");                // 4. Выводим результат на экран
 
+    // 5. Выводим номер удалённой строки
     if (line)
         cout << "\nНомер строки с самым коротким словом: " << line << endl;
     else
