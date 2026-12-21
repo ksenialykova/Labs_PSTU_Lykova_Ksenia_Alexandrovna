@@ -1,185 +1,273 @@
-#include <iostream>
-#include <cmath>
-#include <iomanip>
-#include <cstdarg>
-#include <limits>
+#include <iostream>   // cout
+#include <cmath>      // sqrt, log, fabs
+#include <cstdarg>    // переменное число параметров
 
 using namespace std;
 
-// =========================================================
-// Пункт 1. Структурированный тип и функция с умалчиваемыми параметрами
-// =========================================================
-struct CircleParams {
-    double radius;      // радиус
-    double angle;       // угол в градусах
-    double k;           // коэффициент
+// Пункт 1. Расстояние между двумя точками
+// Структурированный тип: точка на плоскости
+struct Point {
+    double x;
+    double y;
 };
 
-// Параметры по умолчанию можно опускать только с конца!
-double calcSector(const CircleParams& p, double scale = 1.0, double add = 0.0) {
-    return (M_PI * p.radius * p.radius * (p.angle / 360.0) * scale) + add;
+// Параметры по умолчанию: если точку не передали, берётся значение после "="
+// Опускать параметры можно только с конца
+void printDistance(Point p1 = {0, 0}, Point p2 = {1, 1}) {
+    double dx = p2.x - p1.x;              // разность по оси X
+    double dy = p2.y - p1.y;              // разность по оси Y
+    double d = sqrt(dx * dx + dy * dy);   // теорема Пифагора
+    cout << "От (" << p1.x << "; " << p1.y << ") до (" << p2.x << "; " << p2.y
+         << ") расстояние = " << d << endl;
 }
 
-// =========================================================
-// Пункт 2. Функция с переменным числом параметров (через количество)
-// =========================================================
-double sumVarCount(int count, ...) {
-    va_list args;
-    va_start(args, count);
-    double sum = 0.0;
-    for (int i = 0; i < count; ++i) {
-        sum += va_arg(args, double);
+// Пункт 2. Минимальный элемент в списке параметров
+// count — сколько чисел передано после него (не меньше 1)
+double minElement(int count, ...) {
+    va_list args;                       // список дополнительных параметров
+    va_start(args, count);              // начинаем чтение после count
+    double mn = va_arg(args, double);   // первое число считаем минимальным
+    for (int i = 1; i < count; ++i) {
+        double value = va_arg(args, double);
+        if (value < mn) mn = value;     // нашли меньше — запоминаем
     }
-    va_end(args);
-    return sum;
+    va_end(args);                       // заканчиваем работу со списком
+    return mn;
 }
 
-// Функция с переменным числом параметров (через признак конца списка = -1)
-double sumVarSentinel(double first, ...) {
-    va_list args;
-    va_start(args, first);
-    double sum = first;
-    double val = va_arg(args, double);
-    while (fabs(val + 1.0) > 1e-9) { // -1 как признак конца
-        sum += val;
-        val = va_arg(args, double);
-    }
-    va_end(args);
-    return sum;
-}
-
-// =========================================================
-// Пункт 3. Перегруженные функции для массивов char, int, double
-// =========================================================
-void processArray(char arr[], int n) {
-    cout << "char array: ";
+// Общая печать массива
+// T — любой тип: печатаем элементы через пробел
+template <typename T>
+void printArray(const T* arr, int n) {
     for (int i = 0; i < n; ++i) cout << arr[i] << " ";
     cout << endl;
 }
 
-void processArray(int arr[], int n) {
-    int sum = 0;
-    for (int i = 0; i < n; ++i) sum += arr[i];
-    cout << "int array sum = " << sum << endl;
+// Пункт 3. Удаление элемента с заданным ключом (перегрузка)
+// Ключ — значение элемента. Удаляется первое совпадение.
+// arr и n передаются по ссылке (&), потому что функция их меняет
+void removeKey(char*& arr, int& n, char key) {
+    int pos = 0;
+    while (pos < n && arr[pos] != key) ++pos;   // ищем ключ
+    if (pos == n) return;                       // не нашли — ничего не делаем
+    char* res = new char[n - 1];                // новый массив на 1 меньше
+    for (int i = 0, j = 0; i < n; ++i)
+        if (i != pos) res[j++] = arr[i];        // копируем всё, кроме pos
+    delete[] arr;                               // освобождаем старую память
+    arr = res;
+    --n;
 }
 
-void processArray(double arr[], int n) {
-    double sum = 0.0;
-    for (int i = 0; i < n; ++i) sum += arr[i];
-    cout << "double array sum = " << fixed << setprecision(3) << sum << endl;
+void removeKey(int*& arr, int& n, int key) {
+    int pos = 0;
+    while (pos < n && arr[pos] != key) ++pos;   // ищем позицию ключа
+    if (pos == n) return;                       // ключа нет
+    int* res = new int[n - 1];          // новый массив на 1 меньше
+    for (int i = 0, j = 0; i < n; ++i)
+        if (i != pos) res[j++] = arr[i];        // копируем остальные
+    delete[] arr;                               // удаляем старый массив
+    arr = res;                                  // указатель на новый
+    --n;                                        // длина стала меньше
 }
 
-// =========================================================
-// Пункт 4. Шаблон функции вместо перегруженных функций
-// =========================================================
+// Для double == подходит, так как ключ — точно то же записанное значение
+void removeKey(double*& arr, int& n, double key) {
+    int pos = 0;
+    while (pos < n && arr[pos] != key) ++pos;   // ищем позицию ключа
+    if (pos == n) return;                       // ключа нет
+    double* res = new double[n - 1];          // новый массив на 1 меньше
+    for (int i = 0, j = 0; i < n; ++i)
+        if (i != pos) res[j++] = arr[i];        // копируем остальные
+    delete[] arr;                               // удаляем старый массив
+    arr = res;                                  // указатель на новый
+    --n;                                        // длина стала меньше
+}
+
+// Пункт 4. Один шаблон вместо трёх функций
+// T заменяется компилятором на char, int или double
 template <typename T>
-void processArrayTemplate(T arr[], int n) {
-    T sum = 0;
-    for (int i = 0; i < n; ++i) sum += arr[i];
-    cout << "Template sum = " << sum << endl;
+void removeKeyT(T*& arr, int& n, T key) {
+    int pos = 0;
+    while (pos < n && arr[pos] != key) ++pos;   // ищем позицию ключа
+    if (pos == n) return;                       // ключа нет
+    T* res = new T[n - 1];          // новый массив на 1 меньше
+    for (int i = 0, j = 0; i < n; ++i)
+        if (i != pos) res[j++] = arr[i];        // копируем остальные
+    delete[] arr;                               // удаляем старый массив
+    arr = res;                                  // указатель на новый
+    --n;                                        // длина стала меньше
 }
 
-// =========================================================
-// Пункт 5. Численные методы (уравнение передаётся через указатель)
-// =========================================================
-// Уравнение 11 варианта: F(x) = x - 2 + sin(1/x) = 0
-double equation(double x) {
-    return x - 2.0 + sin(1.0 / x);
-}
+// Пункт 5. Метод Ньютона: 0.1x^2 - x ln x = 0 на [1; 2]
+double F(double x)  { return 0.1 * x * x - x * log(x); }   // log — это ln
+double F1(double x) { return 0.2 * x - log(x) - 1; }       // первая производная
+double F2(double x) { return 0.2 - 1 / x; }                // вторая производная
 
-// Производная для метода Ньютона
-double derivative(double x) {
-    return 1.0 - cos(1.0 / x) / (x * x);
-}
+// Уравнение и производные передаются через указатели на функции
+double newton(double (*f)(double), double (*f1)(double), double (*f2)(double),
+              double a, double b, double eps) {
+    // Начальная точка: тот конец, где F(x) * F''(x) > 0
+    double x = (f(a) * f2(a) > 0) ? a : b;
+    cout << "F(a)*F''(a) = " << f(a) * f2(a) << ", F(b)*F''(b) = " << f(b) * f2(b) << endl;
+    cout << "Начальная точка x0 = " << x << endl;
 
-// Итерационная функция f(x) = x - lambda * F(x)
-double iterFunc(double x) {
-    double lambda = -0.5; // подбирается для сходимости |f'(x)| < 1
-    return x + lambda * equation(x);
+    int step = 0;
+    double diff;
+    do {
+        double next = x - f(x) / f1(x);   // формула Ньютона
+        diff = fabs(next - x);            // насколько изменилось приближение
+        cout << "\nШаг " << ++step << ":" << endl;
+        cout << "  x = " << x << ", F(x) = " << f(x) << ", F'(x) = " << f1(x) << endl;
+        cout << "  новое x = x - F(x)/F'(x) = " << next << endl;
+        cout << "  |разность| = " << diff
+             << (diff > eps ? " > eps, продолжаем" : " <= eps, стоп") << endl;
+        x = next;
+    } while (diff > eps);
+    return x;
 }
 
 // Метод половинного деления
-double bisectionMethod(double (*f)(double), double a, double b, double eps) {
-    double c;
-    while (fabs(b - a) > eps) {
-        c = (a + b) / 2.0;
-        if (f(a) * f(c) < 0)
-            b = c;
-        else
-            a = c;
+// Идея: если на концах отрезка F имеет разные знаки, корень внутри.
+// Делим отрезок пополам и оставляем ту половину, где знаки разные.
+double bisection(double (*f)(double),   // указатель на уравнение
+                 double a, double b,    // границы отрезка
+                 double eps) {          // точность
+    int step = 0;                       // счётчик шагов
+    while (b - a > eps) {               // пока отрезок длиннее точности
+        double c = (a + b) / 2;         // середина отрезка
+        cout << "\nШаг " << ++step << ": [" << a << "; " << b << "], середина c = " << c << endl;
+        cout << "  F(a) = " << f(a) << ", F(c) = " << f(c) << endl;
+        if (f(a) * f(c) < 0) {          // знаки разные: корень слева
+            b = c;                      // двигаем правую границу
+            cout << "  знаки разные, берём левую половину" << endl;
+        } else {                        // иначе корень справа
+            a = c;                      // двигаем левую границу
+            cout << "  знаки одинаковые, берём правую половину" << endl;
+        }
+        cout << "  длина отрезка = " << b - a << endl;
     }
-    return (a + b) / 2.0;
+    return (a + b) / 2;                 // ответ: середина последнего отрезка
 }
 
-// Метод Ньютона
-double newtonMethod(double (*f)(double), double (*df)(double), double a, double b, double eps) {
-    double x0;
-    if (f(a) * df(a) > 0) x0 = a;
-    else x0 = b;
-
-    double x1 = x0 - f(x0) / df(x0);
-    while (fabs(x1 - x0) > eps) {
-        x0 = x1;
-        x1 = x0 - f(x0) / df(x0);
-    }
-    return x1;
+// Метод итераций 
+// Уравнение F(x) = 0 заменяем на x = x + lambda * F(x).
+// При lambda = 1 на [1; 2] модуль производной правой части меньше 1,
+// поэтому приближения сходятся к корню.
+double iteration(double (*f)(double),   // указатель на уравнение
+                 double x,              // начальное приближение
+                 double eps) {          // точность
+    const double lambda = 1.0;
+    int step = 0;
+    double diff;                        // изменение x за один шаг
+    do {
+        double next = x + lambda * f(x);   // новое приближение
+        diff = fabs(next - x);             // модуль разности
+        cout << "\nШаг " << ++step << ": x = " << x << ", F(x) = " << f(x) << endl;
+        cout << "  новое x = x + F(x) = " << next << endl;
+        cout << "  |разность| = " << diff
+             << (diff > eps ? " > eps, продолжаем" : " <= eps, стоп") << endl;
+        x = next;                          // переходим к следующему шагу
+    } while (diff > eps);
+    return x;
 }
 
-// Метод итераций
-double iterationMethod(double (*f)(double), double x0, double eps) {
-    double x1 = f(x0);
-    while (fabs(x1 - x0) > eps) {
-        x0 = x1;
-        x1 = f(x0);
+//  Таблицы: те же расчёты, но каждый шаг — одна строка 
+// \t — табуляция, с её помощью числа стоят ровными столбцами
+void bisectionTable(double (*f)(double), double a, double b, double eps) {
+    cout << "\nТаблица: половинное деление (c — середина отрезка)" << endl;
+    cout << "N\ta\t\tb\t\tc\t\tF(c)\t\tb-a\t\t" << endl;
+    for (int n = 1; b - a > eps; ++n) {
+        double c = (a + b) / 2;
+        cout << n << "\t" << a << "\t" << b << "\t"
+             << c << "\t" << f(c) << "\t" << b - a << "\t" << endl;
+        if (f(a) * f(c) < 0) b = c;   // корень слева
+        else a = c;                   // корень справа
     }
-    return x1;
 }
 
-// =========================================================
-// Главная функция
-// =========================================================
+void newtonTable(double (*f)(double), double (*f1)(double), double x, double eps) {
+    cout << "\nТаблица: метод Ньютона" << endl;
+    cout << "N\tx\t\tF(x)\t\tF'(x)\t\tnew x\t\t|dx|\t\t" << endl;
+    double diff;
+    int n = 0;
+    do {
+        double next = x - f(x) / f1(x);   // формула Ньютона
+        diff = fabs(next - x);
+        cout << ++n << "\t" << x << "\t" << f(x) << "\t"
+             << f1(x) << "\t" << next << "\t" << diff << "\t" << endl;
+        x = next;
+    } while (diff > eps);
+}
+
+void iterationTable(double (*f)(double), double x, double eps) {
+    cout << "\nТаблица: метод итераций" << endl;
+    cout << "N\tx\t\tF(x)\t\tnew x\t\t|dx|\t\t" << endl;
+    double diff;
+    int n = 0;
+    do {
+        double next = x + f(x);           // lambda = 1
+        diff = fabs(next - x);
+        cout << ++n << "\t" << x << "\t" << f(x) << "\t"
+             << next << "\t" << diff << "\t" << endl;
+        x = next;
+    } while (diff > eps);
+}
+
 int main() {
-    setlocale(LC_ALL, "Russian");
+    cout << "=== Пункт 1 ===" << endl;
+    printDistance({1, 2}, {4, 6});   // все параметры заданы явно
+    printDistance();                 // все опущены
+    printDistance({3, 4});           // первый задан, второй опущен
 
-    cout << "=== Пункт 1: Умалчиваемые параметры (struct) ===" << endl;
-    CircleParams cp{2.0, 90.0, 1.0};
-    cout << "1) Все параметры явно:     " << calcSector(cp, 1.0, 0.0) << endl;
-    cout << "2) Все параметры опущены:  " << calcSector(cp) << endl;
-    cout << "3) Часть задана, часть опущена: " << calcSector(cp, 2.0) << endl;
+    cout << "\n=== Пункт 2 ===" << endl;
+    // числа пишем с точкой, чтобы они были типа double
+    cout << "Минимум из 3: " << minElement(3, 5.0, 2.0, 8.0) << endl;
+    cout << "Минимум из 5: " << minElement(5, 7.0, 3.0, -1.0, 4.0, 9.0) << endl;
 
-    cout << "\n=== Пункт 2: Переменное число параметров ===" << endl;
-    cout << "Сумма 3 чисел (count): " << sumVarCount(3, 1.5, 2.5, 3.0) << endl;
-    cout << "Сумма 5 чисел (count): " << sumVarCount(5, 1.0, 2.0, 3.0, 4.0, 5.0) << endl;
-    cout << "Сумма с признаком конца (-1): " << sumVarSentinel(2.0, 3.0, 4.0, -1.0) << endl;
+    cout << "\n=== Пункт 3: перегруженные функции ===" << endl;
+    int n1 = 3, n2 = 4, n3 = 3;
+    // new выделяет память под динамические массивы
+    char* c = new char[n1]{'A', 'B', 'C'};
+    int* i = new int[n2]{1, 2, 3, 4};
+    double* d = new double[n3]{1.1, 2.2, 3.3};
+    // удаляем по ключу и сразу печатаем результат
+    removeKey(c, n1, 'B');  printArray(c, n1);
+    removeKey(i, n2, 3);    printArray(i, n2);
+    removeKey(d, n3, 1.1);  printArray(d, n3);
 
-    cout << "\n=== Пункт 3: Перегруженные функции ===" << endl;
-    char cArr[] = {'A', 'B', 'C'};
-    int iArr[] = {1, 2, 3, 4};
-    double dArr[] = {1.1, 2.2, 3.3};
-    processArray(cArr, 3);
-    processArray(iArr, 4);
-    processArray(dArr, 3);
+    cout << "\n=== Пункт 4: шаблон ===" << endl;
+    // компилятор сам определяет T по типу массива
+    removeKeyT(c, n1, 'A');  printArray(c, n1);
+    removeKeyT(i, n2, 1);    printArray(i, n2);
+    removeKeyT(d, n3, 3.3);  printArray(d, n3);
+    // освобождаем память
+    delete[] c;
+    delete[] i;
+    delete[] d;
 
-    cout << "\n=== Пункт 4: Шаблон функции ===" << endl;
-    processArrayTemplate(cArr, 3);
-    processArrayTemplate(iArr, 4);
-    processArrayTemplate(dArr, 3);
+    cout << "\n=== Пункт 5: три метода ===" << endl;
+    cout << fixed;
+    cout.precision(6);   // 6 знаков после точки
+    double eps = 0.0001;                // точность (требуется не хуже 0.001)
+    double exact = 1.1183;              // точное значение из задания
 
-    cout << "\n=== Пункт 5: Решение уравнения (точность >= 0.001) ===" << endl;
-    double eps = 1e-4; // точность выше требуемой 0.001
-    double exactRoot = 1.967; // точное/эталонное значение из задания
+    cout << "\n--- Половинное деление ---" << endl;
+    double r1 = bisection(F, 1, 2, eps);        // F передаётся как указатель
 
-    double rootBisect = bisectionMethod(equation, 1.0, 2.0, eps);
-    double rootNewton = newtonMethod(equation, derivative, 1.0, 2.0, eps);
-    double rootIter   = iterationMethod(iterFunc, 1.5, eps);
+    cout << "\n--- Метод Ньютона ---" << endl;
+    double r2 = newton(F, F1, F2, 1, 2, eps);
 
-    cout << fixed << setprecision(6);
-    cout << "Метод половинного деления: x = " << rootBisect
-         << " | погрешность = " << fabs(rootBisect - exactRoot) << endl;
-    cout << "Метод Ньютона:             x = " << rootNewton
-         << " | погрешность = " << fabs(rootNewton - exactRoot) << endl;
-    cout << "Метод итераций:            x = " << rootIter
-         << " | погрешность = " << fabs(rootIter - exactRoot) << endl;
+    cout << "\n--- Метод итераций ---" << endl;
+    double r3 = iteration(F, 1.5, eps);         // начинаем с середины отрезка
 
+    cout << "\n=== Таблицы ===" << endl;
+    bisectionTable(F, 1, 2, eps);
+    newtonTable(F, F1, 2, eps);       // x0 = 2, как в пошаговом решении
+    iterationTable(F, 1.5, eps);
+
+    cout << "\n=== Сравнение с точным значением " << exact << " ===" << endl;
+    cout << "Половинное деление: " << r1 << ", погрешность " << fabs(r1 - exact) << endl;
+    cout << "Ньютон:             " << r2 << ", погрешность " << fabs(r2 - exact) << endl;
+    cout << "Итерации:           " << r3 << ", погрешность " << fabs(r3 - exact) << endl;
     return 0;
 }
